@@ -1,45 +1,22 @@
-# iOS / macOS Shortcutsから投稿する
+# iOS / macOS Shortcutsから追記
 
-## 1. tokenを発行する
+0.1.1 から移行した場合は、既存の token・URL・レスポンス形式をそのまま利用できます。
 
-`shortcut_setup.cgi` をブラウザで開き、通常のログイン名とパスワードを入力します。
+新規に token を発行・ローテーションする場合は非公開のCLIで以下を実行します:
 
-表示された64文字のtokenをコピーしてください。サーバ側に保存されるのはSHA-256 digestだけで、生のtokenは再表示できません。
+    ./post.cgi -config /absolute/private/oneline/oneline.json \
+      -document-root /absolute/public_html -new-shortcut-token
 
-再度発行すると古いtokenは無効になります。
+64文字のtokenが一度だけ表示されます。安全に保管してください。
+サーバー側にはSHA-256 digestだけを保持します。再発行は旧tokenを失効させます。
 
-設定後は `shortcut_setup.cgi` をサーバから削除して構いません。tokenを再発行したいときだけ戻します。
+Shortcutsの構成:
 
-## 2. Shortcutを作る
+1. 入力を要求（またはテキストを音声入力）
+2. URL: https://example.com/path/post.cgi
+3. URLの内容を取得: POST
+   - Header: X-Oneline-Token に token。
+   - 本文: フォームの memo フィールドに入力結果。
+4. 成功時: HTTP 201、本文は OK<TAB>ID<TAB>RFC3339日時。
 
-Macで作ってiCloud経由でiPhoneへ同期して構いません。
-
-基本構成:
-
-1. `入力を要求`（またはiPhoneでは `テキストを音声入力`）
-2. `URL`
-   - `https://example.com/path/post.cgi`
-3. `URLの内容を取得`
-   - 方法: `POST`
-   - Header:
-     - Key: `X-Oneline-Token`
-     - Value: 発行したtoken
-   - 本文を要求: `フォーム`
-   - Form field:
-     - Key: `memo`
-     - 種類: `テキスト`
-     - 値: 1段目の入力結果（マジック変数）
-
-値欄に「入力を要求」と文字で書くのではなく、前段の出力を変数として挿入します。
-
-## 3. iPhoneで使う
-
-Shortcutをアクションボタン等へ割り当てると、
-
-```text
-起動 → 音声入力 → POST → 保存
-```
-
-という投入口として使えます。
-
-`post.cgi` のtokenは追記専用です。tokenだけではメモの閲覧・検索・修正はできません。
+このトークンによってメモ閲覧・検索・編集・削除・MCP認証はできません。

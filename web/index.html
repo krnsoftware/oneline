@@ -1,0 +1,46 @@
+{{define "login"}}<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><title>oneline login</title><link rel="stylesheet" href="style.css?v=0.1.1"></head>
+<body><main class="auth-main"><section class="auth-box">
+{{if .Setup}}<div class="auth-message">認証設定がありません。管理コマンドで初期設定してください。</div>{{else}}
+<form method="post" action="" autocomplete="on">
+<input type="hidden" name="action" value="login">
+<div class="auth-row"><label for="username">name</label><input id="username" type="text" name="username" autocomplete="username" autofocus></div>
+<div class="auth-row"><label for="password">password</label><input id="password" type="password" name="password" autocomplete="current-password"></div>
+{{if .Error}}<div class="auth-error">{{.Error}}</div>{{end}}
+<div class="auth-submit"><button type="submit">login</button></div></form>{{end}}
+</section></main></body></html>{{end}}
+{{define "returnFields"}}<input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{.Memo.ID}}"><input type="hidden" name="return_q" value="{{.Query}}"><input type="hidden" name="return_history" value="{{flag .History}}"><input type="hidden" name="return_show_deleted" value="{{flag .ShowDeleted}}">{{end}}
+{{define "menu"}}<details class="memo-tools"><summary aria-label="操作">…</summary><div class="memo-menu">
+{{if not .Memo.Deleted}}<button type="button" data-toggle="edit">修正</button>{{end}}
+<button type="button" data-toggle="history">履歴{{if .Memo.Events}} {{len .Memo.Events}}{{end}}</button>
+{{if .Memo.Deleted}}<form method="post" action="" class="restore-form"><input type="hidden" name="action" value="restore">{{template "returnFields" .}}<button type="submit" class="restore-button">復活</button></form>
+{{else}}<form method="post" action="" class="delete-form" onsubmit="return confirm('このメモを削除します。原文と履歴は保存されます。');"><input type="hidden" name="action" value="delete">{{template "returnFields" .}}<button type="submit" class="delete-button">削除</button></form>{{end}}
+</div></details>{{end}}
+{{define "memo"}}<div class="memo {{if .Query}}memo-search{{else}}memo-normal{{end}}{{if .Memo.Deleted}} memo-deleted{{end}}" id="m-{{.Memo.ID}}" data-memo-id="{{.Memo.ID}}">
+{{if .Query}}<div class="time">{{display .Memo.Time}}</div><div class="search-body-wrap">{{else}}<div class="memo-main-line">{{end}}
+{{if .Memo.Deleted}}<span class="deleted-badge">削除済み</span><span class="body deleted-body">{{linkify .Memo.Body}}</span>
+{{else}}<span class="body">{{linkify .Memo.Body}}</span>{{if and .Query .Memo.HistoricalMatch}}<span class="history-match">過去の内容にも一致</span>{{end}}{{end}}
+{{if not .Query}}<span class="time-inline">({{inline .Memo.Time}})</span>{{end}}
+{{template "menu" .}}</div>
+<div class="edit-panel" hidden>{{if not .Memo.Deleted}}<form method="post" action="" class="inline-edit-form">
+<input type="hidden" name="action" value="edit">{{template "returnFields" .}}<input type="hidden" name="revision" value="{{.Memo.Revision}}">
+<input type="text" name="memo" maxlength="4096" autocomplete="off" value="{{.Memo.Body}}">
+<button type="submit">保存</button><button type="button" class="cancel-edit" data-toggle="edit">キャンセル</button></form>{{end}}</div>
+<div class="history-panel" hidden>{{range versions .Memo}}<div class="history-entry{{if .Current}} current{{end}}"><span class="history-time">{{inline .Time}}</span><span class="history-label">{{.Label}}</span>{{if eq .Action "D"}}<span class="history-body history-deleted">削除済み</span>{{else}}<span class="history-body">{{linkify .Body}}</span>{{end}}</div>{{else}}<div class="history-empty">修正履歴はありません。</div>{{end}}</div>
+</div>{{end}}
+{{define "page"}}<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><title>oneline</title><link rel="stylesheet" href="style.css?v=0.1.1"></head>
+<body><main id="app" data-search-active="{{flag .SearchActive}}" data-added-id="{{.AddedID}}">
+<div class="compose"><form id="compose-form" method="post" action=""><input type="hidden" name="action" value="add"><input type="hidden" name="csrf" value="{{.CSRF}}"><div class="row">
+<input id="memo-input" type="text" name="memo" maxlength="4096" autocomplete="off" autocapitalize="sentences" placeholder="1行メモ"{{if and (not .SearchActive) (not .AddedID)}} autofocus{{end}}><button type="submit">Post</button></div></form></div>
+<div class="utility-line"><details class="find-panel"{{if .SearchActive}} open{{end}}><summary>find</summary>
+<form method="get" action="" class="search"><div class="find-row"><input id="search-q" type="search" name="q" value="{{.Query}}" autocomplete="off" placeholder="Find (AND)"{{if .SearchActive}} autofocus{{end}}><button type="submit">Go</button></div>
+<div class="find-options"><label class="history-search"><input type="checkbox" name="history" value="1" onchange="this.form.submit()"{{if .History}} checked{{end}}>revisions</label><label class="history-search"><input type="checkbox" name="show_deleted" value="1" onchange="this.form.submit()"{{if .ShowDeleted}} checked{{end}}>deleted</label>{{if .SearchActive}}<a href="?">clear</a>{{end}}</div></form></details></div>
+<div class="summary-line"><div class="summary" id="memo-summary" data-suffix="{{if .Query}} / {{.Query}}{{end}}">{{len .Memos}}件{{if .Query}} / {{.Query}}{{end}}</div>
+<form method="post" action="" class="logout-form"><input type="hidden" name="action" value="logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="logout-button">logout</button></form></div>
+{{if .Undo}}<div class="undo-delete">削除しました。<form method="post" action="" class="restore-form"><input type="hidden" name="action" value="restore">{{template "returnFields" .Undo}}<button type="submit" class="restore-button">元に戻す</button></form></div>{{end}}
+<div class="memo-list">{{range .Memos}}{{template "memo" .}}{{else}}<div class="empty">該当するメモはありません。</div>{{end}}</div>
+<div id="scroll-sentinel" class="scroll-sentinel" data-has-more="{{flag .HasMore}}"{{if not .HasMore}} hidden{{end}}></div></main>
+<script>{{if .AddedID}}{{script "added.js"}}{{end}}
+{{if .SearchActive}}{{script "select.js"}}{{end}}
+{{script "app.js"}}</script></body></html>{{end}}

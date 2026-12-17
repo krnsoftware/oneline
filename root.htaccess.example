@@ -1,5 +1,9 @@
-# Optional. Rename to .htaccess only if your server needs it.
-# Some shared hosts do not allow Options in .htaccess; remove that line if it causes HTTP 500.
-
+# Oneline 0.2: merge into the existing .htaccess; do not overwrite unrelated settings.
 DirectoryIndex index.cgi
-Options -Indexes
+# Optional, if supported by your host:
+# Options -Indexes
+SetEnv ONELINE_CONFIG /absolute/private/oneline/oneline.json
+# Required for OAuth/MCP. Same as working Marimo deployment on 4StarsServer.
+SetEnvIf Authorization "^(.+)$" HTTP_AUTHORIZATION=$1
+# If PATH_INFO requires explicit permission on your host:
+# AcceptPathInfo On

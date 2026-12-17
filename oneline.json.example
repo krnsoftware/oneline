@@ -1,0 +1,11 @@
+{
+  "base_url": "https://example.com/oneline/index.cgi",
+  "storage_dir": "/absolute/private/oneline",
+  "mcp": {
+    "client_id": "oneline-chatgpt",
+    "client_secret_sha256": "REPLACE_WITH_GENERATED_SHA256",
+    "redirect_uri": "https://chatgpt.com/connector/oauth/replace-with-exact-callback-id",
+    "allow_append": false,
+    "allow_update": false
+  }
+}

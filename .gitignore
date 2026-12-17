@@ -1,20 +1,16 @@
-# Actual memo data
-data/*.txt
-!data/.gitkeep
-!data/.htaccess
-
-# Edit/delete/restore history
-edits/*.txt
-!edits/.gitkeep
-!edits/.htaccess
-
-# Authentication, setup key, sessions and Shortcut token digest
-private/*
-!private/.gitkeep
-!private/.htaccess
-
-# OS/editor noise
+# Do not commit real storage or credentials.
+data/
+edits/
+private/
+mcp/
+oneline.json
+dist/
+index.cgi
+post.cgi
+mcp.cgi
+setup.cgi
+shortcut_setup.cgi
 .DS_Store
 *~
 *.swp
-SHA256SUMS
+__pycache__/
