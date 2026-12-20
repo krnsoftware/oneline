@@ -157,4 +157,29 @@ with tempfile.TemporaryDirectory() as temp:
     write(private/"private"/"mcp.json",json.dumps({"client_id":client,"client_secret_sha256":hashlib.sha256(secret.encode()).hexdigest(),"redirect_uri":callback,"allow_append":False}))
     assert names(rpc("tools/list"))=={"search","fetch"}
     assert "forbidden anonymous" not in "".join(p.read_text() for p in (private/"data").glob("*.txt"))
+    # Initial install package: reuse the tested artifact and copy a legacy
+    # backup without ever transferring or including existing sessions/grants.
+    prepared=base/"install"
+    p=subprocess.run([sys.executable,str(pathlib.Path(__file__).with_name("prepare-deploy.py")),
+                      "--url",index,"--private-path","/private/oneline",
+                      "--public-path","/web/oneline","--out",str(prepared),
+                      "--legacy",str(private),"--artifact-dir",str(binaries.parent)],
+                     check=True,capture_output=True,text=True,timeout=120)
+    assert "no server changes" in p.stdout
+    assert set(p.name for p in (prepared/"public").iterdir())=={"index.cgi","post.cgi","mcp.cgi","style.css","app.js",".htaccess"}
+    assert (prepared/"private"/"data"/"2026-11.txt").read_text()==original
+    for rel in ("edits/edits.txt", "private/auth.conf", "private/shortcut.conf"):
+        assert (prepared/"private"/rel).read_bytes()==(private/rel).read_bytes()
+    for f in (private/"data").glob("*.txt"):
+        assert (prepared/"private"/"data"/f.name).read_bytes()==f.read_bytes()
+    assert prepared.stat().st_mode & 0o777 == 0o700
+    assert (prepared/"private"/"oneline.json").stat().st_mode & 0o777 == 0o600
+    assert (prepared/"public"/"index.cgi").stat().st_mode & 0o777 == 0o755
+    assert not list((prepared/"private"/"private"/"sessions").iterdir())
+    assert not (prepared/"private"/"private"/"mcp.json").exists()
+    assert not list(prepared.glob("*-LOCAL-ONLY.txt"))
+    assert not (prepared/"private"/"private"/"mcp").exists()
+    assert 'SetEnv ONELINE_CONFIG "/private/oneline/oneline.json"' in (prepared/"public"/".htaccess").read_text()
+    assert "RewriteRule ^\\.well-known/oauth-protected-resource/oneline/mcp\\.cgi$" in (prepared/"root-htaccess-add.txt").read_text()
+    print("Install preparation: preserved data/auth/Shortcut, excluded sessions, separated public/private")
     print("CGI integration: browser, legacy data/auth, Shortcut, OAuth/PKCE, MCP read/append, revocation and permission separation passed")

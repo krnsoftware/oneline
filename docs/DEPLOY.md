@@ -1,5 +1,26 @@
 # oneline v0.2.0 配備・移行
 
+## 初回導入の準備スクリプト（推奨）
+
+Mac上で最新版を取得して `scripts/prepare-deploy.py` を実行すると、公開側と非公開側を分けた配備一式をローカルに生成できます。GoとPython 3が必要です。サーバーへ自動接続・転送しません。
+
+```sh
+python3 scripts/prepare-deploy.py \
+  --url https://example.com/oneline/index.cgi \
+  --private-path /absolute/private/oneline \
+  --out "$HOME/oneline-install" \
+  --legacy "$HOME/oneliner-backup"
+```
+
+- `--legacy` は既存Ruby版のdata/・edits/・private/をダウンロードしたローカルバックアップ。新規インストールなら省略。
+- `--artifact-dir /path/to/extracted-artifact` でActionsのビルドを再利用（SHA256検証）。省略時はローカルビルド。
+- `--public-path` に公開側のFTPパスを指定できる。非公開側はCGIから見える実際の絶対パスを指定する。
+- `--mcp-callback` に実際のChatGPT callback URIを指定するとMCP認証も準備する。必要なら `--allow-append` で追記を許可。省略時は後からMCPを設定。
+- 旧認証・Shortcutトークンは維持する。変更時のみ `--reset-login` / `--new-shortcut-token` を指定。
+- 出力はGitリポジトリ外の新規ディレクトリに限定。既存ディレクトリは上書きしない。
+
+生成された `DEPLOY-LOCAL.txt` に従い、公開側と非公開側をそれぞれ転送します。秘密情報を含む `*-LOCAL-ONLY.txt` はローカルだけに保存してください。
+
 ## 1. ビルドまたは取得
 
 GitHub Actionsの成功した実行結果から配備アーティファクトをダウンロードします。またはMac/Linux上で `sh scripts/build.sh` を実行します。Go 1.23.12 / Linux amd64 / CGO無効です。
@@ -32,7 +53,7 @@ go run ./cmd/oneline -config "$HOME/oneline-private/oneline.json" -init
 2. `data/YYYY-MM.txt` と `edits/edits.txt` を新しい非公開ルートの同名ディレクトリにコピー。改行や文字コードを変換しない。
 3. 既存ログインを維持するなら `private/auth.conf`、Shortcutsのトークンを維持するなら `private/shortcut.conf` もコピー。ログインセッションはコピーせず、新しいURLでログインし直す方が安全です。旧 setup.key と旧WebセットアップCGIは転送不要。
 4. 新しい非公開ルート側のディレクトリを700、すべての実ファイルを600にする。
-5. `go run ./cmd/oneline -config /absolute/local/oneline.json -check-data` でレコード数を比較し、検証エラーがないことを確認。破損・重複ID・孤立した履歴事件があれば元ファイルを保全して原因を確認する。
+5. `go run ./cmd/oneline -config /absolute/local/oneline.json -check-data` でレコード数を比較し、検証エラーがないことを確認。破損・重複ID・孤立した履歴イベントがあれば元ファイルを保全して原因を確認する。
 6. 非公開ルート一式をサーバーの非公開パスへアップロードする。
 
 旧PBKDF2-HMAC-SHA1認証とShortcuts SHA256 digestはそのまま認識します。新規設定・パスワード変更時はPBKDF2-HMAC-SHA256を使用します。二つのアプリが同じ実データを書き込む運用は想定外です。動作確認完了後、旧版の書き込みを停止したまま転送先を切り替え、旧公開領域の実データはバックアップを確認して撤去してください。

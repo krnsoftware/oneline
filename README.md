@@ -47,6 +47,8 @@ CGIは設定をサーバーの環境変数 `ONELINE_CONFIG` から取得し、�
 
 既存の古いLinuxホスティング環境に合わせ、Go 1.23.12を指定しています。このバージョンは現行のセキュリティサポート対象ではありません。Go 1.24以降はLinuxカーネル3.2以上を要求するため、サーバーの対応を確認できれば、サポート中のツールチェーンへの更新を推奨します。
 
+初回導入は `python3 scripts/prepare-deploy.py --help` で配備パッケージの準備手順を確認できます。
+
 - [インストール・移行・MCP連携の手順](docs/DEPLOY.md)
 - [データ形式](docs/DATA_FORMAT.md)
 - [Shortcuts連携](docs/SHORTCUT.md)
