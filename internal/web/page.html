@@ -1,6 +1,6 @@
 {{define "login"}}<!doctype html>
 <html lang="ja">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><title>oneline login</title><link rel="stylesheet" href="style.css?v=0.2.0"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><title>oneline login</title><link rel="stylesheet" href="style.css?v=0.2.1"></head>
 <body><main class="auth-main"><section class="auth-box">
 <form method="post" action="" autocomplete="on">
 <input type="hidden" name="action" value="login">
@@ -37,20 +37,18 @@
 
 {{define "main"}}<!doctype html>
 <html lang="ja">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><title>oneline</title><link rel="stylesheet" href="style.css?v=0.2.0"><script src="app.js?v=0.2.0" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><title>oneline</title><link rel="stylesheet" href="style.css?v=0.2.1"><script src="app.js?v=0.2.1" defer></script></head>
 <body><main id="app" data-search-active="{{bit .SearchActive}}" data-added-id="{{.Added}}">
-<div class="compose"><form id="compose-form" method="post" action="">
-<input type="hidden" name="action" value="add"><input type="hidden" name="csrf" value="{{.CSRF}}">
-<div class="row"><input id="memo-input" type="text" name="memo" maxlength="4096" autocomplete="off" autocapitalize="sentences" placeholder="1行メモ"{{if and (not .SearchActive) (not .Added)}} autofocus{{end}}><button type="submit">Post</button></div>
+<div class="compose"><form id="compose-form" method="{{if .SearchActive}}get{{else}}post{{end}}" action="" data-mode="{{if .SearchActive}}search{{else}}post{{end}}">
+<input type="hidden" name="action" value="add"{{if .SearchActive}} disabled{{end}}><input type="hidden" name="csrf" value="{{.CSRF}}"{{if .SearchActive}} disabled{{end}}>
+<input type="hidden" name="find" value="1"{{if not .SearchActive}} disabled{{end}}>
+<div class="row"><input id="memo-input" type="text" name="{{if .SearchActive}}q{{else}}memo{{end}}" maxlength="4096" autocomplete="off" autocapitalize="{{if .SearchActive}}none{{else}}sentences{{end}}" placeholder="{{if .SearchActive}}Search (AND){{else}}1行メモ{{end}}" aria-label="{{if .SearchActive}}Search{{else}}1行メモ{{end}}"{{if .SearchActive}} value="{{.Query.Text}}"{{end}}{{if not .Added}} autofocus{{end}}><button type="submit">{{if .SearchActive}}Search{{else}}Post{{end}}</button></div>
+<div class="compose-tools"><a id="find-toggle" href="{{if .SearchActive}}?{{else}}?find=1{{end}}" aria-label="{{if .SearchActive}}検索解除{{else}}検索モード{{end}}">{{if .SearchActive}}clear{{else}}find{{end}}</a>
+<div id="search-options" class="find-options"{{if not .SearchActive}} hidden{{end}}>
+<label class="history-search"><input type="checkbox" name="history" value="1"{{if .Query.History}} checked{{end}}{{if not .SearchActive}} disabled{{end}}>revisions</label>
+<label class="history-search"><input type="checkbox" name="show_deleted" value="1"{{if .Query.Deleted}} checked{{end}}{{if not .SearchActive}} disabled{{end}}>deleted</label>
+</div></div>
 </form></div>
-<div class="utility-line"><details class="find-panel"{{if .SearchActive}} open{{end}}><summary>find</summary>
-<form method="get" action="" class="search">
-<div class="find-row"><input id="search-q" type="search" name="q" value="{{.Query.Text}}" autocomplete="off" placeholder="Find (AND)"{{if .SearchActive}} autofocus{{end}}><button type="submit">Go</button></div>
-<div class="find-options">
-<label class="history-search"><input type="checkbox" name="history" value="1"{{if .Query.History}} checked{{end}}>revisions</label>
-<label class="history-search"><input type="checkbox" name="show_deleted" value="1"{{if .Query.Deleted}} checked{{end}}>deleted</label>
-{{if .SearchActive}}<a href="?">clear</a>{{end}}
-</div></form></details></div>
 <div class="summary-line"><div class="summary" id="memo-summary" data-suffix="{{if .Query.Text}} / {{.Query.Text}}{{end}}">{{len .Memos}}件{{if .Query.Text}} / {{.Query.Text}}{{end}}</div>
 <form method="post" action="" class="logout-form"><input type="hidden" name="action" value="logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="logout-button">logout</button></form></div>
 {{if .Undo}}<div class="undo-delete">削除しました。<form method="post" action="" class="restore-form"><input type="hidden" name="action" value="restore"><input type="hidden" name="id" value="{{.Undo}}">{{template "return" .}}<button type="submit" class="restore-button">元に戻す</button></form></div>{{end}}

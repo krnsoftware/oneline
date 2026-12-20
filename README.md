@@ -4,7 +4,7 @@ Database-free, single-user, append-only one-line memo CGI.
 
 1件のメモを1行として月別テキストファイルに追記します。修正・削除・復活は別のイベントログに保存し、元データを書き換えません。
 
-## v0.2.0
+## v0.2.1
 
 Ruby版 v0.1.1 からGoへ移植。外部モジュール・DB・常駐サーバーは不要です。データ形式とShortcuts POST APIは互換で、Web画面も従来と同じ操作体系です。
 

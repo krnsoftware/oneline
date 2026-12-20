@@ -28,7 +28,7 @@ jobs:
       - name: Upload deployment package
         uses: actions/upload-artifact@v7
         with:
-          name: oneline-0.2.0-linux-amd64
+          name: oneline-0.2.1-linux-amd64
           path: dist/
           if-no-files-found: error
           retention-days: 14

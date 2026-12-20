@@ -37,35 +37,6 @@
   }
 }());
 (function () {
-  if (document.getElementById('app').getAttribute('data-search-active') !== '1') return;
-  function selectSearchText() {
-    var input = document.getElementById('search-q');
-    if (!input) return;
-    input.focus();
-    try {
-      input.select();
-      if (input.setSelectionRange) {
-        input.setSelectionRange(0, input.value.length);
-      }
-    } catch (e) {
-    }
-  }
-
-  /* Safari can move the caret after autofocus has run.
-     Select again after page layout/load has settled. */
-  if (window.requestAnimationFrame) {
-    window.requestAnimationFrame(function () {
-      window.setTimeout(selectSearchText, 30);
-    });
-  } else {
-    window.setTimeout(selectSearchText, 30);
-  }
-
-  window.addEventListener('pageshow', function () {
-    window.setTimeout(selectSearchText, 30);
-  }, false);
-}());
-(function () {
   var composeForm = document.getElementById('compose-form');
   var memoInput = document.getElementById('memo-input');
   var memoList = document.querySelector('.memo-list');
@@ -73,6 +44,8 @@
   var sentinel = document.getElementById('scroll-sentinel');
   var loadedCount = memoList ? memoList.querySelectorAll('.memo').length : 0;
   var loadingMore = false;
+  var moreRequest = null;
+  var savingEdit = false;
   var hasMore = sentinel && sentinel.getAttribute('data-has-more') === '1';
 
   function updateSummary() {
@@ -93,8 +66,52 @@
     }
   }
 
+  var findToggle = document.getElementById('find-toggle');
+  var searchOptions = document.getElementById('search-options');
+  var initialSearch = composeForm && composeForm.getAttribute('data-mode') === 'search';
+  function setSearchMode(search) {
+    composeForm.setAttribute('data-mode', search ? 'search' : 'post');
+    composeForm.method = search ? 'get' : 'post';
+    memoInput.name = search ? 'q' : 'memo';
+    memoInput.placeholder = search ? 'Search (AND)' : '1行メモ';
+    memoInput.setAttribute('aria-label', search ? 'Search' : '1行メモ');
+    memoInput.setAttribute('autocapitalize', search ? 'none' : 'sentences');
+    composeForm.querySelector('input[name="action"]').disabled = search;
+    composeForm.querySelector('input[name="csrf"]').disabled = search;
+    composeForm.querySelector('input[name="find"]').disabled = !search;
+    searchOptions.hidden = !search;
+    searchOptions.querySelectorAll('input').forEach(function (field) {
+      field.disabled = !search;
+    });
+    composeForm.querySelector('button[type="submit"]').textContent = search ? 'Search' : 'Post';
+    findToggle.textContent = search ? 'clear' : 'find';
+    findToggle.href = search ? '?' : '?find=1';
+    findToggle.setAttribute('aria-label', search ? '検索解除' : '検索モード');
+  }
+  if (findToggle && searchOptions && composeForm && memoInput) {
+    findToggle.addEventListener('click', function (event) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (composeForm.getAttribute('data-posting') === '1') {
+        event.preventDefault();
+        return;
+      }
+      var search = composeForm.getAttribute('data-mode') === 'search';
+      if (search && initialSearch) return; // Clear existing URL filters.
+      event.preventDefault();
+      if (search) memoInput.value = '';
+      setSearchMode(!search);
+      focusMemoInput();
+      if (!search) memoInput.select();
+    });
+    if (initialSearch) {
+      focusMemoInput();
+      memoInput.select();
+    }
+  }
+
   if (composeForm && memoInput && memoList && window.XMLHttpRequest) {
     composeForm.addEventListener('submit', function (event) {
+      if (composeForm.getAttribute('data-mode') === 'search') return;
       var body = memoInput.value.replace(/[\r\n\t]+/g, ' ').replace(/^\s+|\s+$/g, '');
       if (!body) {
         event.preventDefault();
@@ -150,17 +167,19 @@
   }
 
   function loadMore() {
-    if (!hasMore || loadingMore || !memoList || !sentinel) return;
+    if (!hasMore || loadingMore || savingEdit || !memoList || !sentinel) return;
     loadingMore = true;
 
     var url = window.location.pathname + window.location.search;
     url += (url.indexOf('?') >= 0 ? '&' : '?') + 'partial=1&offset=' + loadedCount;
 
     var xhr = new XMLHttpRequest();
+    moreRequest = xhr;
     xhr.open('GET', url, true);
     xhr.onreadystatechange = function () {
       if (xhr.readyState !== 4) return;
       loadingMore = false;
+      moreRequest = null;
 
       if (xhr.status === 200) {
         var count = parseInt(xhr.getResponseHeader('X-Oneline-Count') || '0', 10);
@@ -176,6 +195,61 @@
     };
     xhr.send(null);
   }
+
+  // Keep already loaded rows and the current viewport when saving a revision.
+  // Native form submission remains a fallback when JavaScript is unavailable.
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form.classList.contains('inline-edit-form') || !window.XMLHttpRequest) return;
+    event.preventDefault();
+    if (savingEdit) return;
+    var memo = form.closest('.memo');
+    if (!memo) return;
+    var values = new URLSearchParams(new FormData(form));
+    values.set('action', 'edit_ajax');
+    savingEdit = true;
+    if (moreRequest) {
+      moreRequest.abort();
+      moreRequest = null;
+      loadingMore = false;
+    }
+    var buttons = form.querySelectorAll('button');
+    buttons.forEach(function (b) { b.disabled = true; });
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', window.location.pathname, true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) return;
+      savingEdit = false;
+      buttons.forEach(function (b) { b.disabled = false; });
+      if (xhr.status === 200) {
+        var next = memo.nextElementSibling || memo.previousElementSibling;
+        var top = memo.getBoundingClientRect().top;
+        var nextTop = next ? next.getBoundingClientRect().top : 0;
+        if (xhr.responseText.trim()) {
+          memo.insertAdjacentHTML('beforebegin', xhr.responseText);
+          var updated = memo.previousElementSibling;
+          memo.remove();
+          window.scrollBy(0, updated.getBoundingClientRect().top - top);
+        } else {
+          memo.remove();
+          loadedCount -= 1;
+          updateSummary();
+          if (next) window.scrollBy(0, next.getBoundingClientRect().top - nextTop);
+          if (!loadedCount && !hasMore) {
+            memoList.insertAdjacentHTML('beforeend', '<div class="empty">該当するメモはありません。</div>');
+          }
+        }
+      } else if (xhr.status === 401) {
+        window.location.reload();
+        return;
+      } else {
+        alert('Save failed (' + xhr.status + ')');
+      }
+      if (hasMore && sentinel && sentinel.getBoundingClientRect().top < window.innerHeight + 600) loadMore();
+    };
+    xhr.send(values.toString());
+  });
 
   if (sentinel && hasMore) {
     if ('IntersectionObserver' in window) {

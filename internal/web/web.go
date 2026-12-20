@@ -120,7 +120,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter,r *http.Request){
 	token:=session(r);valid,e:=h.auth.Validate(token)
 	if e!=nil{http.Error(w,"authentication unavailable",503);return}
 	if !valid{
-		if r.URL.Query().Get("partial")=="1"||r.PostForm.Get("action")=="add_ajax"{http.Error(w,"login required",401);return}
+		if r.URL.Query().Get("partial")=="1"||(r.PostForm.Get("action")=="add_ajax"||r.PostForm.Get("action")=="edit_ajax"){http.Error(w,"login required",401);return}
 		render(w,200,"login","");return
 	}
 	cs:=csrf(token)
@@ -142,11 +142,18 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter,r *http.Request){
 			f:=[]fragment{}
 			if store.Matches(&m,q){f=append(f,newFragment(m,q,cs))}
 			fragmentReply(w,201,false,f)
-		case "edit","delete","restore":
-			action:=map[string]string{"edit":"E","delete":"D","restore":"R"}[p.Get("action")]
+		case "edit","edit_ajax","delete","restore":
+			action:=map[string]string{"edit":"E","edit_ajax":"E","delete":"D","restore":"R"}[p.Get("action")]
 			id:=p.Get("id")
 			if e:=h.store.Change(id,action,p.Get("memo"));e!=nil{
 				if errors.Is(e,store.ErrInvalid){http.Error(w,"invalid memo",422)}else if errors.Is(e,store.ErrNotFound)||errors.Is(e,store.ErrState){http.Error(w,"memo changed or not found",409)}else{http.Error(w,"save failed",500)};return
+			}
+			if p.Get("action")=="edit_ajax"{
+				q:=store.Query{Text:store.Normal(p.Get("return_q")),History:p.Get("return_history")=="1",Deleted:p.Get("return_show_deleted")=="1"}
+				m,e:=h.store.Find(id);if e!=nil{http.Error(w,"saved; reload to refresh",500);return}
+				f:=[]fragment{}
+				if store.Matches(&m,q){f=append(f,newFragment(m,q,cs))}
+				fragmentReply(w,200,false,f);return
 			}
 			v:=url.Values{}
 			if x:=p.Get("return_q");x!=""{v.Set("q",x)}
@@ -163,7 +170,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter,r *http.Request){
 	memos,more,e:=h.store.Search(q);if e!=nil{if errors.Is(e,store.ErrInvalid){http.Error(w,"invalid search",400)}else{http.Error(w,"data unavailable",500)};return}
 	fragments:=make([]fragment,0,len(memos));for _,m:=range memos{fragments=append(fragments,newFragment(m,q,cs))}
 	if v.Get("partial")=="1"{fragmentReply(w,200,more,fragments);return}
-	data:=view{Query:q,CSRF:cs,More:more,SearchActive:q.Text!=""||q.History||q.Deleted,Memos:fragments}
+	data:=view{Query:q,CSRF:cs,More:more,SearchActive:v.Get("find")=="1"||q.Text!=""||q.History||q.Deleted,Memos:fragments}
 	if store.ValidID(v.Get("added")){data.Added=v.Get("added")}
 	if store.ValidID(v.Get("deleted")){if m,e:=h.store.Find(v.Get("deleted"));e==nil&&m.Deleted{data.Undo=m.ID}}
 	render(w,200,"main",data)

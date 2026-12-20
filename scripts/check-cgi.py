@@ -100,12 +100,26 @@ with tempfile.TemporaryDirectory() as temp:
     web_headers={"Cookie":cookie,"Origin":origin}
     _,body=call(index,headers=web_headers)
     assert "legacy beta" in body and "&lt;script&gt;alert(1)&lt;/script&gt;" in body and '<script>alert(1)</script>' not in body
+    assert body.count('id="memo-input"')==1 and 'id="search-q"' not in body
+    assert 'id="compose-form" method="post"' in body
     csrf=html.unescape(re.search(r'name="csrf" value="([^"]+)"',body).group(1))
+    _, search_body=call(index+"?q=legacy",headers=web_headers)
+    assert search_body.count('id="memo-input"')==1 and 'placeholder="Search (AND)"' in search_body
+    assert 'id="compose-form" method="get"' in search_body
+    assert 'name="csrf" value="'+csrf+'" disabled' in search_body
+    _, search_body=call(index+"?find=1",headers=web_headers)
+    assert 'id="compose-form" method="get"' in search_body
+    call(index,"POST",form({"action":"edit_ajax","csrf":csrf,"id":old_id,"memo":"anonymous"}),{"Origin":origin},401)
     call(index,"POST",form({"action":"add_ajax","memo":"blocked"}),web_headers,403)
     def change(action,**args): return call(index,"POST",form({"action":action,"csrf":csrf,**args}),web_headers,303)
     hdr,body=call(index,"POST",form({"action":"add_ajax","csrf":csrf,"memo":"new\r\nline\ttest"}),web_headers,201)
     assert hdr["X-Oneline-Count"]=="1" and "new line test" in body
     memo_id=re.search(r'data-memo-id="([a-f0-9]{16})"',body).group(1)
+    change("edit",id=memo_id,memo="revised")
+    hdr,edit_body=call(index,"POST",form({"action":"edit_ajax","csrf":csrf,"id":memo_id,"memo":"revised again","return_q":"revised"}),web_headers,200)
+    assert hdr["X-Oneline-Count"]=="1" and 'data-memo-id="'+memo_id+'"' in edit_body and "revised again" in edit_body
+    hdr,edit_body=call(index,"POST",form({"action":"edit_ajax","csrf":csrf,"id":memo_id,"memo":"changed","return_q":"revised"}),web_headers,200)
+    assert hdr["X-Oneline-Count"]=="0" and not edit_body
     change("edit",id=memo_id,memo="revised")
     change("delete",id=memo_id)
     _,body=call(index+"?q=revised",headers=web_headers);assert "revised</span>" not in body

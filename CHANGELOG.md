@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Share one input field between post and search modes.
+- Save inline edits without reloading the page or losing the loaded list.
+
 ## 0.2.0
 
 - Rewrite in Go without third-party dependencies.
