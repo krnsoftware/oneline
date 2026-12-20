@@ -1,0 +1,34 @@
+name: Build and test oneline
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Test
+        run: |
+          go version
+          go vet ./...
+          go test ./...
+          node --check app.js
+      - name: Build Linux amd64 CGI
+        run: sh scripts/build.sh
+      - name: Test actual CGI processes
+        run: python3 scripts/check-cgi.py dist/public
+      - name: Upload deployment package
+        uses: actions/upload-artifact@v4
+        with:
+          name: oneline-0.2.0-linux-amd64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

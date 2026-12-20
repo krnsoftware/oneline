@@ -2,150 +2,61 @@
 
 Database-free, single-user, append-only one-line memo CGI.
 
-1件のメモを1行として保存し、月ごとのプレーンテキストファイルへ追記します。通常のメモは書き換えず、修正・削除・復活は別のイベントログへ追記します。
+1件のメモを1行として月別テキストファイルに追記します。修正・削除・復活は別のイベントログに保存し、元データを書き換えません。
 
-## 特徴
+## v0.2.0
 
-- 1行メモ専用
-- データベース不要
-- 月別プレーンテキスト保存
-- 新しい順の一覧表示
-- 空白区切りAND検索
-- 日付・時刻でも検索可能
-- URL自動リンク
-- 修正履歴を保持したまま編集
-- tombstone方式の削除・復活
-- 削除済み表示、過去版を含む検索
-- 初回100件 + 無限スクロール
-- PostはAjaxで追加し、画面全体を再読込しない
-- 単一ユーザーのフォーム認証
-- iOS / macOS Shortcutsから追記専用POST
-- 保存データは通常のテキストファイルなので、ディレクトリごとバックアップ可能
+Ruby版 v0.1.1 からGoへ移植。外部モジュール・DB・常駐サーバーは不要です。データ形式とShortcuts POST APIは互換で、Web画面も従来と同じ操作体系です。
 
-## 動作環境
+- 新しい順の一覧、100件ずつ無限スクロール
+- 空白・カンマ区切り AND 検索、日時・ID検索、URL自動リンク
+- Ajax投稿、修正・削除・復活、履歴・削除済み表示
+- 単一ユーザーのフォーム認証、90日セッション
+- Shortcutsからのトークン付き追記
+- OAuth 2.0 + PKCEのMCP（検索・取得・任意の追記）
+- CGI実行ファイル、設定、実データの分離
 
-現在の実装は次を前提にしています。
+## 配備構成
 
-- Ruby 1.8.7互換の構文で実装
-- Ruby 4.xで標準添付されなくなった完全版 `cgi` ライブラリには依存しません
-- `openssl` が利用可能なRuby
-- CGIを実行できるWebサーバ（Apache想定）
-- `.htaccess` が有効
-- HTTPS
-
-HTTPSは必須と考えてください。ログインCookieに `Secure` 属性を付けています。
-
-## ファイル構成
+Web側に置くのはこの5ファイルとWebサーバーの設定だけです。
 
 ```text
-oneline/
-├── index.cgi               メイン画面
-├── oneline_http.rb         最小限のHTTP/フォーム処理
-├── style.css
-├── setup.cgi               初回認証設定用。設定後は削除
-├── post.cgi                Shortcuts用・追記専用endpoint
-├── shortcut_setup.cgi      Shortcuts token発行用。使用後は削除推奨
-├── data/                   月別メモ
-│   └── .htaccess
-├── edits/                  修正・削除・復活イベント
-│   └── .htaccess
-├── private/                認証・session・Shortcuts token digest
-│   └── .htaccess
-└── docs/
+<public>/oneline/
+    index.cgi
+    post.cgi
+    mcp.cgi
+    style.css
+    app.js
+    .htaccess
+<文書ルート外>/oneline/
+    oneline.json
+    data/YYYY-MM.txt
+    edits/edits.txt
+    private/auth.conf
+    private/sessions/
+    private/shortcut.conf
+    private/mcp.json
+    private/mcp/
 ```
 
-`data/`, `edits/`, `private/` はHTTPから直接読めないよう `.htaccess` で遮断します。
+CGIは設定をサーバーの環境変数 `ONELINE_CONFIG` から取得し、公開ディレクトリとの重複、ファイルの権限などを確認します。設定がない場合に公開領域へデータを生成することはありません。
 
-## インストール
+## ビルド
 
-### 1. アップロード
+`sh scripts/build.sh` でLinux/amd64版を `dist/` に生成します。GitHub Actionsではmain更新時、または手動実行時にテスト・コンパイル・CGI実プロセス試験を実行して、配備用アーティファクトを作成します。サーバーには自動転送しません。
 
-ファイル一式をCGIが実行できるディレクトリへ置きます。隠しファイル `.htaccess` も必ずアップロードしてください。
+既存の古いLinuxホスティング環境に合わせ、Go 1.23.12を指定しています。このバージョンは現行のセキュリティサポート対象ではありません。Go 1.24以降はLinuxカーネル3.2以上を要求するため、サーバーの対応を確認できれば、サポート中のツールチェーンへの更新を推奨します。
 
-標準的な権限の目安:
-
-```text
-index.cgi             755
-setup.cgi             755
-post.cgi              755
-shortcut_setup.cgi    755
-style.css             644
-data/                  700
-edits/                 700
-private/               700
-```
-
-サーバのCGI実行方式によってはディレクトリ権限の調整が必要です。`777` は使用しないでください。
-
-### 2. setup keyを作る
-
-`private/setup.key` というテキストファイルを作り、24文字以上の十分にランダムな文字列を1行だけ入れます。
-
-shellが使える場合の例:
-
-```sh
-openssl rand -hex 24 > private/setup.key
-chmod 600 private/setup.key
-```
-
-shellが使えなければ、パスワードマネージャなどで長いランダム文字列を作り、ローカルで `setup.key` を作ってアップロードして構いません。
-
-**`setup.key` はGitへcommitしないでください。**
-
-### 3. 初回ログイン設定
-
-ブラウザで `setup.cgi` を開きます。
-
-- setup key: `private/setup.key` の文字列
-- name: ログイン名
-- password: 8文字以上
-
-設定成功時に `private/setup.key` は自動削除されます。その後、**`setup.cgi` 自体もサーバから削除してください。**
-
-### 4. 起動
-
-`index.cgi` を開きます。サーバが `index.cgi` をDirectoryIndexとして扱う場合は、ディレクトリURLだけでも起動します。
-
-## Shortcutsからの投稿
-
-詳細は [docs/SHORTCUT.md](docs/SHORTCUT.md) を参照してください。
-
-`post.cgi` は、正しい専用tokenを持つPOSTに対して**メモ追加だけ**を許可します。閲覧・検索・修正権限はありません。
+- [インストール・移行・MCP連携の手順](docs/DEPLOY.md)
+- [データ形式](docs/DATA_FORMAT.md)
+- [Shortcuts連携](docs/SHORTCUT.md)
 
 ## バックアップ
 
-最低限、次の3ディレクトリをコピーすればデータと設定を保存できます。
+非公開ルート全体をバックアップしてください。実メモと編集履歴に加え、認証情報も含むため秘密情報として管理します。オンライン状態の複数ファイルを別々にコピーせず、更新を止めてから一括で取得してください。
 
-```text
-data/
-edits/
-private/
-```
+## 開発
 
-ただし `private/` には認証情報が含まれるため、バックアップも秘密情報として扱ってください。
-
-## データ形式
-
-[docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) を参照してください。
-
-## 公開リポジトリへ置く場合
-
-同梱の `.gitignore` は、実メモ・修正履歴・認証情報・session・token等をGitへ入れないようにしています。公開前には必ず `git status` で確認してください。
-
-## 注意
-
-- 現在のタイムゾーンは `Asia/Tokyo` 固定です。
-- 単一ユーザー向けです。
-- データベースや外部gemを前提にしていません。`cgi` gemも不要です。
-- `setup.cgi` と `shortcut_setup.cgi` は、必要な作業が終わったらサーバ上から削除するのが安全です。
-
-## 0.1.1
-
-- Ruby 4.xで完全版 `cgi` が標準添付されない環境に対応
-- `CGI.new`, `CGI.escape`, `CGI.escapeHTML` への依存を削除
-- URL encoded / multipart form-data の必要最小限の解析を `oneline_http.rb` に内蔵
-- データ形式、認証形式、Shortcut APIの仕様は0.1.0から変更なし
-
-## License
+`go test ./...` と `go vet ./...`、`python3 scripts/check-cgi.py dist/public` で検証します。本番データは不要です。
 
 MIT License. See [LICENSE](LICENSE).

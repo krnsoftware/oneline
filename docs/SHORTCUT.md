@@ -2,13 +2,15 @@
 
 ## 1. tokenを発行する
 
-`shortcut_setup.cgi` をブラウザで開き、通常のログイン名とパスワードを入力します。
+Ruby版で発行したtokenと `private/shortcut.conf` を移行すれば、従来のtokenをそのまま使用できます。
 
-表示された64文字のtokenをコピーしてください。サーバ側に保存されるのはSHA-256 digestだけで、生のtokenは再表示できません。
+新規発行・変更は非公開設定を使ったCLIで行います。
 
-再度発行すると古いtokenは無効になります。
+```sh
+go run ./cmd/oneline -config /absolute/private/oneline/oneline.json -new-shortcut-token
+```
 
-設定後は `shortcut_setup.cgi` をサーバから削除して構いません。tokenを再発行したいときだけ戻します。
+表示された64文字のtokenをコピーしてください。ハッシュのみを非公開の `private/shortcut.conf` に保存します。生のtokenは再表示できません。再発行すると古いtokenは無効になります。移行・配備の詳細は [DEPLOY.md](DEPLOY.md) を参照してください。
 
 ## 2. Shortcutを作る
 

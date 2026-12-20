@@ -1,5 +1,5 @@
-# Optional. Rename to .htaccess only if your server needs it.
-# Some shared hosts do not allow Options in .htaccess; remove that line if it causes HTTP 500.
-
-DirectoryIndex index.cgi
-Options -Indexes
+# Merge these example lines into the domain's existing root .htaccess.
+# Adjust /oneline/ if deployed at a different URL.
+RewriteEngine On
+RewriteRule ^\.well-known/oauth-authorization-server/oneline/mcp\.cgi/oauth$ /oneline/mcp.cgi/authorization-metadata [L]
+RewriteRule ^\.well-known/oauth-protected-resource/oneline/mcp\.cgi$ /oneline/mcp.cgi/resource-metadata [L]

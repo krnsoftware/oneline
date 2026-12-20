@@ -1,0 +1,6 @@
+# Example only: change to your absolute private config path. Never put config
+# or data in the DocumentRoot, even when .htaccess is enabled.
+DirectoryIndex index.cgi
+SetEnv ONELINE_CONFIG "/absolute/private/oneline/oneline.json"
+SetEnvIf Authorization "^(.+)$" HTTP_AUTHORIZATION=$1
+# If your Apache requires and permits it: AcceptPathInfo On

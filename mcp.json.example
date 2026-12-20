@@ -1,0 +1,6 @@
+{
+  "client_id": "oneline-chatgpt",
+  "client_secret_sha256": "REPLACE_WITH_SHA256_DIGEST",
+  "redirect_uri": "https://client.example.com/oauth/callback",
+  "allow_append": false
+}
